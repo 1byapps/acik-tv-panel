@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Açık TV — Online M3U Yönetim Paneli</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0B0F17; color: #F8FAFC; min-height: 100vh; padding: 24px; }
+    .container { max-width: 880px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #253147; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 40px; height: 40px; border-radius: 10px; background: #3B82F6; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+    h1 { font-size: 20px; }
+    .sub { color: #94A3B8; font-size: 12px; }
+    .card { background: #131A26; border: 1px solid #253147; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .card h2 { font-size: 16px; margin-bottom: 14px; }
+    label { display: block; font-size: 12px; color: #94A3B8; margin-bottom: 6px; margin-top: 10px; }
+    input, select { width: 100%; background: #1B2435; border: 1px solid #253147; color: #F8FAFC; padding: 11px 13px; border-radius: 8px; font-size: 14px; outline: none; }
+    input:focus { border-color: #3B82F6; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    button { background: #3B82F6; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #1B2435; border: 1px solid #253147; }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: #EF4444; border: 1px solid #EF4444; }
+    button.success { background: #10B981; }
+    .source-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; background: #1B2435; border: 1px solid #253147; border-radius: 10px; margin-bottom: 10px; }
+    .source-info { flex: 1; min-width: 0; }
+    .source-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .source-url { color: #94A3B8; font-size: 12px; word-break: break-all; margin-top: 4px; }
+    .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
+    .pill.on { background: rgba(16, 185, 129, 0.16); color: #10B981; }
+    .pill.off { background: rgba(148, 163, 184, 0.16); color: #94A3B8; }
+    .status-msg { margin-top: 10px; font-size: 13px; color: #38BDF8; }
+    .hidden { display: none; }
+    .api-box { background: #0B0F17; border: 1px dashed #3B82F6; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; color: #38BDF8; margin-top: 8px; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } .source-item { flex-direction: column; align-items: flex-start; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">TV</div>
+        <div>
+          <h1>Açık TV — Online Yönetim Paneli</h1>
+          <div class="sub">Ücretsiz Uzaktan M3U & Duyuru Sunucusu</div>
+        </div>
+      </div>
+      <button id="logoutBtn" class="secondary hidden" onclick="logout()">Çıkış Yap</button>
+    </div>
+
+    <!-- Login Card -->
+    <div id="loginCard" class="card">
+      <h2>Yönetici Girişi</h2>
+      <label>Panel Şifresi (Varsayılan: aciktv123)</label>
+      <input type="password" id="passwordInput" placeholder="Şifrenizi girin" onkeydown="if(event.key==='Enter') login()" />
+      <div class="actions">
+        <button onclick="login()">Giriş Yap</button>
+      </div>
+      <div id="loginMsg" class="status-msg"></div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden">
+      <div class="card">
+        <h2>Uygulama Bağlantı Adresi (API)</h2>
+        <div class="sub">Açık TV uygulamasında Kaynaklar → Online Panel Sunucusu alanına bu adresi yazın:</div>
+        <div id="apiUrlBox" class="api-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>Yeni M3U Listesi Ekle</h2>
+        <div class="row">
+          <div>
+            <label>Liste Adı</label>
+            <input id="srcName" placeholder="Örn: Spor Açık Yayınları" />
+          </div>
+          <div>
+            <label>İkon</label>
+            <select id="srcIcon">
+              <option value="tv-outline">TV</option>
+              <option value="newspaper-outline">Haber</option>
+              <option value="football-outline">Spor</option>
+              <option value="film-outline">Sinema</option>
+              <option value="earth-outline">Belgesel</option>
+              <option value="musical-notes-outline">Müzik</option>
+              <option value="happy-outline">Çocuk</option>
+            </select>
+          </div>
+        </div>
+        <label>M3U / M3U8 Bağlantısı (URL)</label>
+        <input id="srcUrl" placeholder="https://ornek.com/liste.m3u" />
+        <label>Açıklama</label>
+        <input id="srcDesc" placeholder="Kısa açıklama (isteğe bağlı)" />
+        <div class="actions">
+          <button class="secondary" onclick="testM3U()">Bağlantıyı Test Et</button>
+          <button class="success" onclick="addSource()">+ Listeye Ekle</button>
+        </div>
+        <div id="addMsg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Uygulama İçi Duyuru (İsteğe Bağlı)</h2>
+        <input id="announcementInput" placeholder="Örn: Yeni açık belgesel kanalları eklendi!" />
+        <div class="actions">
+          <button onclick="saveAnnouncement()">Duyuruyu Güncelle</button>
+        </div>
+        <div id="annMsg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Aktif M3U Kaynakları (<span id="srcCount">0</span>)</h2>
+        <div id="sourceList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('aciktv_token') || '';
+    const apiBase = window.location.origin;
+    document.getElementById('apiUrlBox').textContent = apiBase;
+
+    if (token) loadDashboard();
+
+    async function api(path, opts = {}) {
+      const res = await fetch(apiBase + path, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          ...(opts.headers || {}),
+        },
+      });
+      return res.json();
+    }
+
+    async function login() {
+      const password = document.getElementById('passwordInput').value;
+      const res = await api('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        token = res.token;
+        localStorage.setItem('aciktv_token', token);
+        document.getElementById('loginMsg').textContent = '';
+        loadDashboard();
+      } else {
+        document.getElementById('loginMsg').textContent = res.error || 'Giriş başarısız';
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('aciktv_token');
+      document.getElementById('dashboard').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('loginCard').classList.remove('hidden');
+    }
+
+    async function loadDashboard() {
+      const res = await api('/api/admin/data');
+      if (!res.ok) return logout();
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      document.getElementById('announcementInput').value = res.data.announcement || '';
+      renderSources(res.data.sources || []);
+    }
+
+    function renderSources(sources) {
+      document.getElementById('srcCount').textContent = sources.length;
+      const el = document.getElementById('sourceList');
+      if (!sources.length) {
+        el.innerHTML = '<div class="sub">Henüz kaynak eklenmedi.</div>';
+        return;
+      }
+      el.innerHTML = sources.map(s => `
+        <div class="source-item">
+          <div class="source-info">
+            <div class="source-name">
+              ${escapeHtml(s.name)}
+              <span class="pill ${s.active !== false ? 'on' : 'off'}">${s.active !== false ? 'Aktif' : 'Pasif'}</span>
+            </div>
+            <div class="source-url">${escapeHtml(s.url)}</div>
+          </div>
+          <div class="actions" style="margin-top:0">
+            <button class="secondary" onclick="toggleSource('${s.id}', ${s.active === false})">${s.active !== false ? 'Pasif Yap' : 'Aktif Et'}</button>
+            <button class="danger" onclick="deleteSource('${s.id}')">Sil</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function testM3U() {
+      const url = document.getElementById('srcUrl').value.trim();
+      const msg = document.getElementById('addMsg');
+      if (!url) { msg.textContent = 'Önce M3U URL girin.'; return; }
+      msg.textContent = 'Test ediliyor...';
+      const res = await api('/api/admin/test-m3u', { method: 'POST', body: JSON.stringify({ url }) });
+      msg.textContent = res.ok
+        ? 'Başarılı! Liste içinde ' + res.channelCount + ' kanal bulundu.'
+        : 'Hata: ' + (res.error || 'Erişilemedi');
+    }
+
+    async function addSource() {
+      const name = document.getElementById('srcName').value.trim();
+      const url = document.getElementById('srcUrl').value.trim();
+      const description = document.getElementById('srcDesc').value.trim();
+      const icon = document.getElementById('srcIcon').value;
+      const msg = document.getElementById('addMsg');
+      const res = await api('/api/admin/sources', {
+        method: 'POST',
+        body: JSON.stringify({ name, url, description, icon }),
+      });
+      if (res.ok) {
+        document.getElementById('srcName').value = '';
+        document.getElementById('srcUrl').value = '';
+        document.getElementById('srcDesc').value = '';
+        msg.textContent = 'Kaynak eklendi! Uygulamada yenile yapınca anında görünecektir.';
+        loadDashboard();
+      } else {
+        msg.textContent = res.error || 'Eklenemedi';
+      }
+    }
+
+    async function toggleSource(id, active) {
+      await api('/api/admin/sources/' + encodeURIComponent(id), {
+        method: 'PUT',
+        body: JSON.stringify({ active }),
+      });
+      loadDashboard();
+    }
+
+    async function deleteSource(id) {
+      if (!confirm('Bu M3U kaynağını silmek istiyor musun?')) return;
+      await api('/api/admin/sources/' + encodeURIComponent(id), { method: 'DELETE' });
+      loadDashboard();
+    }
+
+    async function saveAnnouncement() {
+      const announcement = document.getElementById('announcementInput').value.trim();
+      const res = await api('/api/admin/announcement', {
+        method: 'PUT',
+        body: JSON.stringify({ announcement }),
+      });
+      document.getElementById('annMsg').textContent = res.ok ? 'Duyuru kaydedildi!' : 'Hata oluştu';
+    }
+  </script>
+</body>
+</html>
