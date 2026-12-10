@@ -3,38 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Açık TV — Online M3U Yönetim Paneli</title>
+  <title>Açık TV — Online Yönetim Paneli</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { background: #0B0F17; color: #F8FAFC; min-height: 100vh; padding: 24px; }
-    .container { max-width: 880px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #253147; }
+    .container { max-width: 920px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #253147; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo { width: 40px; height: 40px; border-radius: 10px; background: #3B82F6; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
     h1 { font-size: 20px; }
     .sub { color: #94A3B8; font-size: 12px; }
     .card { background: #131A26; border: 1px solid #253147; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
     .card h2 { font-size: 16px; margin-bottom: 14px; }
+    .storage-banner { padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .storage-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid #10B981; color: #6EE7B7; }
+    .storage-warn { background: rgba(245, 158, 11, 0.14); border: 1px solid #F59E0B; color: #FCD34D; }
     label { display: block; font-size: 12px; color: #94A3B8; margin-bottom: 6px; margin-top: 10px; }
-    input, select { width: 100%; background: #1B2435; border: 1px solid #253147; color: #F8FAFC; padding: 11px 13px; border-radius: 8px; font-size: 14px; outline: none; }
-    input:focus { border-color: #3B82F6; }
+    input, select { width: 100%; background: #1B2435; border: 1px solid #253147; color: #F8FAFC; padding: 10px 13px; border-radius: 8px; font-size: 14px; outline: none; }
+    input:focus, select:focus { border-color: #3B82F6; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-    button { background: #3B82F6; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+    button { background: #3B82F6; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
     button:hover { opacity: 0.9; }
     button.secondary { background: #1B2435; border: 1px solid #253147; }
     button.danger { background: rgba(239, 68, 68, 0.16); color: #EF4444; border: 1px solid #EF4444; }
     button.success { background: #10B981; }
+    button.icon-btn { padding: 7px 10px; font-size: 12px; }
     .source-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; background: #1B2435; border: 1px solid #253147; border-radius: 10px; margin-bottom: 10px; }
+    .thumb { width: 46px; height: 46px; border-radius: 8px; background: #0B0F17; border: 1px solid #253147; object-fit: cover; flex-shrink: 0; display: grid; place-items: center; color: #64748B; font-size: 11px; font-weight: 700; overflow: hidden; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
     .source-info { flex: 1; min-width: 0; }
-    .source-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .source-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .source-url { color: #94A3B8; font-size: 12px; word-break: break-all; margin-top: 4px; }
     .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
     .pill.on { background: rgba(16, 185, 129, 0.16); color: #10B981; }
     .pill.off { background: rgba(148, 163, 184, 0.16); color: #94A3B8; }
     .status-msg { margin-top: 10px; font-size: 13px; color: #38BDF8; }
-    .hidden { display: none; }
-    .api-box { background: #0B0F17; border: 1px dashed #3B82F6; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; color: #38BDF8; margin-top: 8px; }
+    .hidden { display: none !important; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-card { background: #131A26; border: 1px solid #3B82F6; border-radius: 14px; padding: 20px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
     @media (max-width: 640px) { .row { grid-template-columns: 1fr; } .source-item { flex-direction: column; align-items: flex-start; } }
   </style>
 </head>
@@ -45,7 +52,7 @@
         <div class="logo">TV</div>
         <div>
           <h1>Açık TV — Online Yönetim Paneli</h1>
-          <div class="sub">Ücretsiz Uzaktan M3U & Duyuru Sunucusu</div>
+          <div class="sub">Ücretsiz Uzaktan M3U, Film/Dizi & Duyuru Sunucusu</div>
         </div>
       </div>
       <button id="logoutBtn" class="secondary hidden" onclick="logout()">Çıkış Yap</button>
@@ -64,14 +71,10 @@
 
     <!-- Dashboard -->
     <div id="dashboard" class="hidden">
-      <div class="card">
-        <h2>Uygulama Bağlantı Adresi (API)</h2>
-        <div class="sub">Açık TV uygulamasında Kaynaklar → Online Panel Sunucusu alanına bu adresi yazın:</div>
-        <div id="apiUrlBox" class="api-box"></div>
-      </div>
+      <div id="storageBanner" class="storage-banner storage-warn"></div>
 
       <div class="card">
-        <h2>Yeni M3U / M3U8 Listesi Ekle</h2>
+        <h2>Yeni Yayın / M3U / Film-Dizi Ekle</h2>
         <div class="row">
           <div>
             <label>Bölüm Türü</label>
@@ -81,8 +84,8 @@
             </select>
           </div>
           <div>
-            <label>Kategori (İsteğe Bağlı / Özel Yazabilirsin)</label>
-            <input id="srcCategory" list="catPresets" placeholder="Örn: Haber, Aksiyon, Dizi, Belgesel" />
+            <label>Kategori (Özel Yazabilirsin)</label>
+            <input id="srcCategory" list="catPresets" placeholder="Örn: Spor, Haber, Aksiyon, Dizi" />
             <datalist id="catPresets">
               <option value="Genel"></option>
               <option value="Haber"></option>
@@ -96,8 +99,16 @@
             </datalist>
           </div>
         </div>
-        <label>Yayın / Liste Adı</label>
-        <input id="srcName" placeholder="Örn: Spor Açık Yayınları veya Film Adı" />
+        <div class="row">
+          <div>
+            <label>Yayın / Film / Liste Adı</label>
+            <input id="srcName" placeholder="Örn: Spor TV veya Film Adı" />
+          </div>
+          <div>
+            <label>Logo / Afiş (Poster) URL (İsteğe Bağlı)</label>
+            <input id="srcLogo" placeholder="https://ornek.com/logo.png veya afis.jpg" />
+          </div>
+        </div>
         <label>M3U / M3U8 / MP4 veya Uzantısız Yayın Adresi (URL)</label>
         <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya yayın linki" />
         <div class="row">
@@ -110,8 +121,6 @@
             <input id="srcReferer" placeholder="https://yayinci-sitesi.com/" />
           </div>
         </div>
-        <label>Açıklama</label>
-        <input id="srcDesc" placeholder="Kısa açıklama (isteğe bağlı)" />
         <div class="actions">
           <button class="secondary" onclick="testM3U()">Bağlantıyı Test Et</button>
           <button class="success" onclick="addSource()">+ Listeye Ekle</button>
@@ -129,16 +138,57 @@
       </div>
 
       <div class="card">
-        <h2>Aktif M3U Kaynakları (<span id="srcCount">0</span>)</h2>
+        <h2>Yayınlar & Kaynaklar (<span id="srcCount">0</span>)</h2>
         <div id="sourceList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="editModal" class="modal-bg hidden" onclick="if(event.target===this) closeEdit()">
+    <div class="modal-card">
+      <h2 style="margin-bottom: 12px;">Yayını Düzenle</h2>
+      <input type="hidden" id="editId" />
+      <div class="row">
+        <div>
+          <label>Bölüm Türü</label>
+          <select id="editType">
+            <option value="live">Canlı TV</option>
+            <option value="vod">Film & Dizi (VOD)</option>
+          </select>
+        </div>
+        <div>
+          <label>Kategori</label>
+          <input id="editCategory" list="catPresets" />
+        </div>
+      </div>
+      <label>Ad</label>
+      <input id="editName" />
+      <label>Logo / Afiş (Poster) URL</label>
+      <input id="editLogo" placeholder="https://..." />
+      <label>Yayın / M3U URL</label>
+      <input id="editUrl" />
+      <div class="row">
+        <div>
+          <label>Yedek URL</label>
+          <input id="editFallback" />
+        </div>
+        <div>
+          <label>Özel Referer</label>
+          <input id="editReferer" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="success" onclick="saveEdit()">Değişiklikleri Kaydet</button>
+        <button class="secondary" onclick="closeEdit()">İptal</button>
       </div>
     </div>
   </div>
 
   <script>
     let token = localStorage.getItem('aciktv_token') || '';
+    let currentSources = [];
     const apiBase = window.location.origin;
-    document.getElementById('apiUrlBox').textContent = apiBase;
 
     if (token) loadDashboard();
 
@@ -184,8 +234,19 @@
       document.getElementById('loginCard').classList.add('hidden');
       document.getElementById('dashboard').classList.remove('hidden');
       document.getElementById('logoutBtn').classList.remove('hidden');
+
+      const banner = document.getElementById('storageBanner');
+      if (res.persistent) {
+        banner.className = 'storage-banner storage-ok';
+        banner.textContent = '✓ Kalıcı Depolama Aktif: ' + res.storageInfo + ' — Render yeniden başlasa da veriler silinmez.';
+      } else {
+        banner.className = 'storage-banner storage-warn';
+        banner.textContent = '⚠ Geçici Disk Modu: Verilerin kalıcı olması için Render Environment içine GITHUB_TOKEN ekleyin.';
+      }
+
       document.getElementById('announcementInput').value = res.data.announcement || '';
-      renderSources(res.data.sources || []);
+      currentSources = res.data.sources || [];
+      renderSources(currentSources);
     }
 
     function renderSources(sources) {
@@ -195,8 +256,11 @@
         el.innerHTML = '<div class="sub">Henüz kaynak eklenmedi.</div>';
         return;
       }
-      el.innerHTML = sources.map(s => `
+      el.innerHTML = sources.map((s, idx) => `
         <div class="source-item">
+          <div class="thumb">
+            ${s.logo ? `<img src="${escapeHtml(s.logo)}" onerror="this.remove()" />` : (s.type === 'vod' ? 'VOD' : 'TV')}
+          </div>
           <div class="source-info">
             <div class="source-name">
               ${escapeHtml(s.name)}
@@ -207,7 +271,10 @@
             <div class="source-url">${escapeHtml(s.url)}</div>
           </div>
           <div class="actions" style="margin-top:0">
-            <button class="secondary" onclick="toggleSource('${s.id}', ${s.active === false})">${s.active !== false ? 'Pasif Yap' : 'Aktif Et'}</button>
+            <button class="secondary icon-btn" onclick="moveSource(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+            <button class="secondary icon-btn" onclick="moveSource(${idx}, 1)" ${idx === sources.length - 1 ? 'disabled' : ''}>▼</button>
+            <button class="secondary" onclick="openEdit('${s.id}')">Düzenle</button>
+            <button class="secondary" onclick="toggleSource('${s.id}', ${s.active === false})">${s.active !== false ? 'Pasif' : 'Aktif'}</button>
             <button class="danger" onclick="deleteSource('${s.id}')">Sil</button>
           </div>
         </div>
@@ -215,45 +282,90 @@
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
     async function testM3U() {
       const url = document.getElementById('srcUrl').value.trim();
       const msg = document.getElementById('addMsg');
-      if (!url) { msg.textContent = 'Önce M3U URL girin.'; return; }
+      if (!url) { msg.textContent = 'Önce URL girin.'; return; }
       msg.textContent = 'Test ediliyor...';
       const res = await api('/api/admin/test-m3u', { method: 'POST', body: JSON.stringify({ url }) });
       msg.textContent = res.ok
-        ? 'Başarılı! Liste içinde ' + res.channelCount + ' kanal bulundu.'
-        : 'Hata: ' + (res.error || 'Erişilemedi');
+        ? 'Başarılı! Liste içinde ' + res.channelCount + ' kanal bulundu (0 ise tekil yayın olabilir).'
+        : 'Uyarı: ' + (res.error || 'Sunucu test isteğini reddetti');
     }
 
     async function addSource() {
-      const type = document.getElementById('srcType').value;
-      const category = document.getElementById('srcCategory').value.trim();
-      const name = document.getElementById('srcName').value.trim();
-      const url = document.getElementById('srcUrl').value.trim();
-      const fallbackUrl = document.getElementById('srcFallback').value.trim();
-      const referer = document.getElementById('srcReferer').value.trim();
-      const description = document.getElementById('srcDesc').value.trim();
+      const payload = {
+        type: document.getElementById('srcType').value,
+        category: document.getElementById('srcCategory').value.trim(),
+        name: document.getElementById('srcName').value.trim(),
+        logo: document.getElementById('srcLogo').value.trim(),
+        url: document.getElementById('srcUrl').value.trim(),
+        fallbackUrl: document.getElementById('srcFallback').value.trim(),
+        referer: document.getElementById('srcReferer').value.trim(),
+      };
       const msg = document.getElementById('addMsg');
-      const res = await api('/api/admin/sources', {
-        method: 'POST',
-        body: JSON.stringify({ type, category, name, url, fallbackUrl, referer, description }),
-      });
+      const res = await api('/api/admin/sources', { method: 'POST', body: JSON.stringify(payload) });
       if (res.ok) {
-        document.getElementById('srcName').value = '';
-        document.getElementById('srcCategory').value = '';
-        document.getElementById('srcUrl').value = '';
-        document.getElementById('srcFallback').value = '';
-        document.getElementById('srcReferer').value = '';
-        document.getElementById('srcDesc').value = '';
-        msg.textContent = 'Kaynak eklendi! Uygulamada yenile yapınca anında görünecektir.';
+        ['srcName', 'srcCategory', 'srcLogo', 'srcUrl', 'srcFallback', 'srcReferer'].forEach(
+          id => (document.getElementById(id).value = '')
+        );
+        msg.textContent = 'Eklendi ve kaydedildi!';
         loadDashboard();
       } else {
         msg.textContent = res.error || 'Eklenemedi';
       }
+    }
+
+    function openEdit(id) {
+      const s = currentSources.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('editId').value = s.id;
+      document.getElementById('editType').value = s.type === 'vod' ? 'vod' : 'live';
+      document.getElementById('editCategory').value = s.category || '';
+      document.getElementById('editName').value = s.name || '';
+      document.getElementById('editLogo').value = s.logo || '';
+      document.getElementById('editUrl').value = s.url || '';
+      document.getElementById('editFallback').value = s.fallbackUrl || '';
+      document.getElementById('editReferer').value = s.referer || '';
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEdit() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    async function saveEdit() {
+      const id = document.getElementById('editId').value;
+      await api('/api/admin/sources/' + encodeURIComponent(id), {
+        method: 'PUT',
+        body: JSON.stringify({
+          type: document.getElementById('editType').value,
+          category: document.getElementById('editCategory').value.trim(),
+          name: document.getElementById('editName').value.trim(),
+          logo: document.getElementById('editLogo').value.trim(),
+          url: document.getElementById('editUrl').value.trim(),
+          fallbackUrl: document.getElementById('editFallback').value.trim(),
+          referer: document.getElementById('editReferer').value.trim(),
+        }),
+      });
+      closeEdit();
+      loadDashboard();
+    }
+
+    async function moveSource(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= currentSources.length) return;
+      const copy = [...currentSources];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(target, 0, item);
+      await api('/api/admin/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ ids: copy.map(s => s.id) }),
+      });
+      loadDashboard();
     }
 
     async function toggleSource(id, active) {
@@ -265,7 +377,7 @@
     }
 
     async function deleteSource(id) {
-      if (!confirm('Bu M3U kaynağını silmek istiyor musun?')) return;
+      if (!confirm('Bu kaynağı silmek istiyor musun?')) return;
       await api('/api/admin/sources/' + encodeURIComponent(id), { method: 'DELETE' });
       loadDashboard();
     }

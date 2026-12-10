@@ -5,6 +5,11 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 4000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'aciktv123';
+const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
+const GITHUB_REPO = (process.env.GITHUB_REPO || '1byapps/acik-tv-panel').trim();
+const GITHUB_BRANCH = (process.env.GITHUB_BRANCH || 'data').trim();
+const GITHUB_FILE = 'data.json';
+
 const DATA_FILE = path.join(__dirname, 'data.json');
 const ADMIN_HTML_FILE = path.join(__dirname, 'public', 'admin.html');
 
@@ -15,28 +20,28 @@ const DEFAULT_DATA = {
   sources: [
     {
       id: 'panel-tr-open',
+      type: 'live',
       name: 'Türkiye Açık (Panel)',
+      category: '',
       description: 'Online panelden yönetilen Türkiye açık yayın listesi',
       url: 'https://iptv-org.github.io/iptv/countries/tr.m3u',
+      logo: '',
+      fallbackUrl: '',
+      referer: '',
+      userAgent: '',
       icon: 'tv-outline',
       licenseNote: 'Online Panel Kaynağı',
       active: true,
       order: 1,
     },
-    {
-      id: 'panel-news',
-      name: 'Haber (Panel)',
-      description: 'Uluslararası açık haber yayınları',
-      url: 'https://iptv-org.github.io/iptv/categories/news.m3u',
-      icon: 'newspaper-outline',
-      licenseNote: 'Online Panel Kaynağı',
-      active: true,
-      order: 2,
-    },
   ],
 };
 
-function readData() {
+let memoryData = null;
+let githubSha = null;
+let githubSynced = false;
+
+function readLocalData() {
   try {
     if (!fs.existsSync(DATA_FILE)) {
       fs.writeFileSync(DATA_FILE, JSON.stringify(DEFAULT_DATA, null, 2), 'utf8');
@@ -48,8 +53,117 @@ function readData() {
   }
 }
 
-function writeData(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+function getData() {
+  if (!memoryData) memoryData = readLocalData();
+  return memoryData;
+}
+
+async function githubRequest(apiPath, method = 'GET', body = null) {
+  const res = await fetch(`https://api.github.com${apiPath}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${GITHUB_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'acik-tv-panel',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  return { ok: res.ok, status: res.status, json };
+}
+
+async function ensureGithubDataBranch() {
+  const refCheck = await githubRequest(
+    `/repos/${GITHUB_REPO}/git/ref/heads/${GITHUB_BRANCH}`
+  );
+  if (refCheck.ok) return true;
+
+  // Create `data` branch from `main` HEAD if it doesn't exist yet
+  const mainRef = await githubRequest(`/repos/${GITHUB_REPO}/git/ref/heads/main`);
+  if (!mainRef.ok || !mainRef.json?.object?.sha) return false;
+
+  const created = await githubRequest(`/repos/${GITHUB_REPO}/git/refs`, 'POST', {
+    ref: `refs/heads/${GITHUB_BRANCH}`,
+    sha: mainRef.json.object.sha,
+  });
+  return created.ok;
+}
+
+async function initPersistentStorage() {
+  memoryData = readLocalData();
+  if (!GITHUB_TOKEN) {
+    console.log('GITHUB_TOKEN tanımlı değil — yerel data.json kullanılıyor.');
+    return;
+  }
+  try {
+    await ensureGithubDataBranch();
+    const res = await githubRequest(
+      `/repos/${GITHUB_REPO}/contents/${GITHUB_FILE}?ref=${encodeURIComponent(GITHUB_BRANCH)}`
+    );
+    if (res.ok && res.json?.content) {
+      const decoded = Buffer.from(res.json.content, 'base64').toString('utf8');
+      memoryData = JSON.parse(decoded);
+      githubSha = res.json.sha;
+      githubSynced = true;
+      fs.writeFileSync(DATA_FILE, JSON.stringify(memoryData, null, 2), 'utf8');
+      console.log(`GitHub kalıcı depolama yüklendi (${GITHUB_REPO}@${GITHUB_BRANCH})`);
+    } else if (res.status === 404) {
+      await persistData(memoryData);
+    }
+  } catch (err) {
+    console.error('GitHub depolama başlatma hatası:', err.message);
+  }
+}
+
+async function persistData(data) {
+  memoryData = data;
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch {
+    // Ignore local write issues
+  }
+
+  if (!GITHUB_TOKEN) return;
+
+  try {
+    await ensureGithubDataBranch();
+    if (!githubSha) {
+      const existing = await githubRequest(
+        `/repos/${GITHUB_REPO}/contents/${GITHUB_FILE}?ref=${encodeURIComponent(GITHUB_BRANCH)}`
+      );
+      if (existing.ok && existing.json?.sha) {
+        githubSha = existing.json.sha;
+      }
+    }
+
+    const contentBase64 = Buffer.from(JSON.stringify(data, null, 2), 'utf8').toString('base64');
+    const payload = {
+      message: `Update panel data (${new Date().toISOString()})`,
+      content: contentBase64,
+      branch: GITHUB_BRANCH,
+      ...(githubSha ? { sha: githubSha } : {}),
+    };
+
+    const saved = await githubRequest(
+      `/repos/${GITHUB_REPO}/contents/${GITHUB_FILE}`,
+      'PUT',
+      payload
+    );
+    if (saved.ok && saved.json?.content?.sha) {
+      githubSha = saved.json.content.sha;
+      githubSynced = true;
+    }
+  } catch (err) {
+    console.error('GitHub kayıt hatası:', err.message);
+  }
 }
 
 function sendJson(res, status, payload) {
@@ -111,12 +225,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Public App Config API (consumed by Açık TV mobile & Android TV Box app)
+  // Public App Config API
   if (req.method === 'GET' && pathname === '/api/config') {
-    const data = readData();
+    const data = getData();
     const sortedActive = (data.sources || [])
       .filter((s) => s.active !== false)
-      .sort((a, b) => (a.order || 99) - (b.order || 99));
+      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 
     const activeSources = sortedActive
       .filter((s) => (s.type || 'live') !== 'vod')
@@ -125,6 +239,7 @@ const server = http.createServer(async (req, res) => {
         name: s.name,
         description: s.description || 'Online panel kaynağı',
         url: s.url,
+        logo: s.logo || '',
         fallbackUrl: s.fallbackUrl || '',
         referer: s.referer || '',
         userAgent: s.userAgent || '',
@@ -140,6 +255,7 @@ const server = http.createServer(async (req, res) => {
         id: s.id,
         name: s.name,
         url: s.url,
+        posterUrl: s.logo || '',
         fallbackUrl: s.fallbackUrl || '',
         referer: s.referer || '',
         userAgent: s.userAgent || '',
@@ -177,19 +293,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { ok: false, error: 'Yetkisiz erişim' });
     }
 
-    // Get all sources (including inactive)
     if (req.method === 'GET' && pathname === '/api/admin/data') {
-      return sendJson(res, 200, { ok: true, data: readData() });
+      const data = getData();
+      const sorted = {
+        ...data,
+        sources: [...(data.sources || [])].sort(
+          (a, b) => (a.order ?? 999) - (b.order ?? 999)
+        ),
+      };
+      return sendJson(res, 200, {
+        ok: true,
+        persistent: Boolean(GITHUB_TOKEN),
+        githubSynced,
+        storageInfo: GITHUB_TOKEN
+          ? `GitHub (${GITHUB_REPO}@${GITHUB_BRANCH})`
+          : 'Geçici Yerel Disk (Render yeniden başlayınca sıfırlanabilir)',
+        data: sorted,
+      });
     }
 
-    // Add new M3U source
     if (req.method === 'POST' && pathname === '/api/admin/sources') {
       try {
         const body = await readBody(req);
         if (!body.name || !body.url) {
-          return sendJson(res, 400, { ok: false, error: 'Ad ve M3U URL zorunludur.' });
+          return sendJson(res, 400, { ok: false, error: 'Ad ve URL zorunludur.' });
         }
-        const data = readData();
+        const data = getData();
         const item = {
           id: `panel-${Date.now()}`,
           type: body.type === 'vod' ? 'vod' : 'live',
@@ -197,6 +326,7 @@ const server = http.createServer(async (req, res) => {
           category: String(body.category || '').trim(),
           description: String(body.description || 'Online M3U listesi').trim(),
           url: String(body.url).trim(),
+          logo: String(body.logo || '').trim(),
           fallbackUrl: String(body.fallbackUrl || '').trim(),
           referer: String(body.referer || '').trim(),
           userAgent: String(body.userAgent || '').trim(),
@@ -206,52 +336,66 @@ const server = http.createServer(async (req, res) => {
           order: (data.sources?.length || 0) + 1,
         };
         data.sources.push(item);
-        writeData(data);
+        await persistData(data);
         return sendJson(res, 201, { ok: true, source: item });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }
     }
 
-    // Toggle / Update source
     if (req.method === 'PUT' && pathname.startsWith('/api/admin/sources/')) {
       const id = decodeURIComponent(pathname.replace('/api/admin/sources/', ''));
       try {
         const body = await readBody(req);
-        const data = readData();
+        const data = getData();
         const idx = data.sources.findIndex((s) => s.id === id);
         if (idx === -1) return sendJson(res, 404, { ok: false, error: 'Bulunamadı' });
         data.sources[idx] = { ...data.sources[idx], ...body, id };
-        writeData(data);
+        await persistData(data);
         return sendJson(res, 200, { ok: true, source: data.sources[idx] });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }
     }
 
-    // Delete source
+    if (req.method === 'POST' && pathname === '/api/admin/reorder') {
+      try {
+        const body = await readBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids : [];
+        const data = getData();
+        const orderMap = new Map(ids.map((id, i) => [id, i + 1]));
+        data.sources = data.sources.map((s) => ({
+          ...s,
+          order: orderMap.get(s.id) ?? 999,
+        }));
+        data.sources.sort((a, b) => a.order - b.order);
+        await persistData(data);
+        return sendJson(res, 200, { ok: true });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message });
+      }
+    }
+
     if (req.method === 'DELETE' && pathname.startsWith('/api/admin/sources/')) {
       const id = decodeURIComponent(pathname.replace('/api/admin/sources/', ''));
-      const data = readData();
+      const data = getData();
       data.sources = data.sources.filter((s) => s.id !== id);
-      writeData(data);
+      await persistData(data);
       return sendJson(res, 200, { ok: true });
     }
 
-    // Update announcement
     if (req.method === 'PUT' && pathname === '/api/admin/announcement') {
       try {
         const body = await readBody(req);
-        const data = readData();
+        const data = getData();
         data.announcement = String(body.announcement || '').trim();
-        writeData(data);
+        await persistData(data);
         return sendJson(res, 200, { ok: true, announcement: data.announcement });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }
     }
 
-    // Test M3U URL before saving
     if (req.method === 'POST' && pathname === '/api/admin/test-m3u') {
       try {
         const body = await readBody(req);
@@ -266,7 +410,7 @@ const server = http.createServer(async (req, res) => {
         } finally {
           clearTimeout(timer);
         }
-      } catch (e) {
+      } catch {
         return sendJson(res, 200, { ok: false, error: 'Bağlantı zaman aşımı veya hata' });
       }
     }
@@ -275,7 +419,8 @@ const server = http.createServer(async (req, res) => {
   sendJson(res, 404, { ok: false, error: 'Endpoint bulunamadı' });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Açık TV Online Panel çalışıyor: http://localhost:${PORT}/admin`);
-  console.log(`Uygulama API Adresi: http://localhost:${PORT}/api/config`);
+initPersistentStorage().then(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Açık TV Online Panel çalışıyor: http://localhost:${PORT}/admin`);
+  });
 });
