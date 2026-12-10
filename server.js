@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 4000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'aciktv123';
 const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
+const TMDB_API_KEY = (process.env.TMDB_API_KEY || '').trim();
 const GITHUB_REPO = (process.env.GITHUB_REPO || '1byapps/acik-tv-panel').trim();
 const GITHUB_BRANCH = (process.env.GITHUB_BRANCH || 'data').trim();
 const GITHUB_FILE = 'data.json';
@@ -328,6 +329,8 @@ const server = http.createServer(async (req, res) => {
         name: s.name,
         url: s.url,
         posterUrl: s.logo || '',
+        description: s.description || '',
+        year: s.year || '',
         fallbackUrl: s.fallbackUrl || '',
         referer: s.referer || '',
         userAgent: s.userAgent || '',
@@ -396,7 +399,8 @@ const server = http.createServer(async (req, res) => {
           type: body.type === 'vod' ? 'vod' : 'live',
           name: String(body.name).trim(),
           category: String(body.category || '').trim(),
-          description: String(body.description || 'Online M3U listesi').trim(),
+          description: String(body.description || '').trim(),
+          year: String(body.year || '').trim(),
           url: String(body.url).trim(),
           logo: String(body.logo || '').trim(),
           fallbackUrl: String(body.fallbackUrl || '').trim(),
@@ -500,6 +504,86 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, results });
       } catch {
         return sendJson(res, 200, { ok: false, results: [], error: 'Veritabanına ulaşılamadı' });
+      }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/admin/lookup-vod') {
+      const q = (urlObj.searchParams.get('q') || '').trim();
+      if (q.length < 2) {
+        return sendJson(res, 200, { ok: true, results: [] });
+      }
+      try {
+        const results = [];
+
+        // 1. Optional TMDB Turkish lookup if TMDB_API_KEY is configured
+        if (TMDB_API_KEY) {
+          const tmdbRes = await fetch(
+            `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(TMDB_API_KEY)}&language=tr-TR&query=${encodeURIComponent(q)}`
+          );
+          if (tmdbRes.ok) {
+            const tmdbJson = await tmdbRes.json();
+            for (const item of (tmdbJson.results || []).slice(0, 8)) {
+              if (item.media_type !== 'movie' && item.media_type !== 'tv') continue;
+              results.push({
+                name: item.title || item.name || '',
+                year: (item.release_date || item.first_air_date || '').slice(0, 4),
+                logo: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : '',
+                category: item.media_type === 'tv' ? 'Dizi' : 'Film',
+                description: (item.overview || '').trim(),
+              });
+            }
+          }
+        }
+
+        // 2. Free zero-key IMDb + TVMaze lookup
+        if (results.length === 0) {
+          const [imdbRes, tvmazeRes] = await Promise.allSettled([
+            fetch(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(q.toLowerCase())}.json`).then((r) => r.json()),
+            fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`).then((r) => r.json()),
+          ]);
+
+          const seen = new Set();
+
+          if (tvmazeRes.status === 'fulfilled' && Array.isArray(tvmazeRes.value)) {
+            for (const entry of tvmazeRes.value.slice(0, 4)) {
+              const show = entry.show;
+              if (!show?.name) continue;
+              const key = show.name.toLowerCase();
+              if (seen.has(key)) continue;
+              seen.add(key);
+              const cleanDesc = (show.summary || '').replace(/<[^>]+>/g, '').trim();
+              results.push({
+                name: show.name,
+                year: (show.premiered || '').slice(0, 4),
+                logo: show.image?.original || show.image?.medium || '',
+                category: show.genres?.[0] ? 'Dizi' : 'Dizi',
+                description: cleanDesc,
+              });
+            }
+          }
+
+          if (imdbRes.status === 'fulfilled' && Array.isArray(imdbRes.value?.d)) {
+            for (const d of imdbRes.value.d.slice(0, 6)) {
+              if (!d.l || (d.qid !== 'movie' && d.qid !== 'tvSeries' && d.qid !== 'tvMiniSeries')) {
+                continue;
+              }
+              const key = d.l.toLowerCase();
+              if (seen.has(key)) continue;
+              seen.add(key);
+              results.push({
+                name: d.l,
+                year: d.y ? String(d.y) : '',
+                logo: d.i?.imageUrl || '',
+                category: d.qid === 'movie' ? 'Film' : 'Dizi',
+                description: d.s ? `Oyuncular: ${d.s}` : '',
+              });
+            }
+          }
+        }
+
+        return sendJson(res, 200, { ok: true, results: results.slice(0, 8) });
+      } catch {
+        return sendJson(res, 200, { ok: false, results: [] });
       }
     }
 

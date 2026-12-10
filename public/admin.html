@@ -123,10 +123,15 @@
             <input id="srcFallback" placeholder="Ana link açılmazsa otomatik geçer" />
           </div>
           <div>
-            <label>Özel Referer (İsteğe Bağlı)</label>
-            <input id="srcReferer" placeholder="https://yayinci-sitesi.com/" />
+            <label>Yapım Yılı / Özel Referer</label>
+            <div class="row" style="gap:8px">
+              <input id="srcYear" placeholder="Yıl (2024)" />
+              <input id="srcReferer" placeholder="Referer (isteğe bağlı)" />
+            </div>
           </div>
         </div>
+        <label>Açıklama / Özet (Film/Dizi seçildiğinde otomatik dolar)</label>
+        <input id="srcDesc" placeholder="Kısa film/dizi özeti veya açıklama" />
         <div class="actions">
           <button class="secondary" onclick="testM3U()">Bağlantıyı Test Et</button>
           <button class="success" onclick="addSource()">+ Listeye Ekle</button>
@@ -181,10 +186,14 @@
           <input id="editFallback" />
         </div>
         <div>
-          <label>Özel Referer</label>
-          <input id="editReferer" />
+          <label>Yapım Yılı</label>
+          <input id="editYear" placeholder="2024" />
         </div>
       </div>
+      <label>Özel Referer</label>
+      <input id="editReferer" />
+      <label>Açıklama / Özet</label>
+      <input id="editDesc" />
       <div class="actions">
         <button class="success" onclick="saveEdit()">Değişiklikleri Kaydet</button>
         <button class="secondary" onclick="closeEdit()">İptal</button>
@@ -311,12 +320,14 @@
         logo: document.getElementById('srcLogo').value.trim(),
         url: document.getElementById('srcUrl').value.trim(),
         fallbackUrl: document.getElementById('srcFallback').value.trim(),
+        year: document.getElementById('srcYear').value.trim(),
         referer: document.getElementById('srcReferer').value.trim(),
+        description: document.getElementById('srcDesc').value.trim(),
       };
       const msg = document.getElementById('addMsg');
       const res = await api('/api/admin/sources', { method: 'POST', body: JSON.stringify(payload) });
       if (res.ok) {
-        ['srcName', 'srcCategory', 'srcLogo', 'srcUrl', 'srcFallback', 'srcReferer'].forEach(
+        ['srcName', 'srcCategory', 'srcLogo', 'srcUrl', 'srcFallback', 'srcYear', 'srcReferer', 'srcDesc'].forEach(
           id => (document.getElementById(id).value = '')
         );
         msg.textContent = 'Eklendi ve kaydedildi!';
@@ -336,7 +347,9 @@
       document.getElementById('editLogo').value = s.logo || '';
       document.getElementById('editUrl').value = s.url || '';
       document.getElementById('editFallback').value = s.fallbackUrl || '';
+      document.getElementById('editYear').value = s.year || '';
       document.getElementById('editReferer').value = s.referer || '';
+      document.getElementById('editDesc').value = s.description || '';
       document.getElementById('editModal').classList.remove('hidden');
     }
 
@@ -355,7 +368,9 @@
           logo: document.getElementById('editLogo').value.trim(),
           url: document.getElementById('editUrl').value.trim(),
           fallbackUrl: document.getElementById('editFallback').value.trim(),
+          year: document.getElementById('editYear').value.trim(),
           referer: document.getElementById('editReferer').value.trim(),
+          description: document.getElementById('editDesc').value.trim(),
         }),
       });
       closeEdit();
@@ -401,17 +416,19 @@
         return;
       }
       lookupTimer = setTimeout(async () => {
-        const res = await api('/api/admin/lookup?q=' + encodeURIComponent(q));
+        const typeVal = document.getElementById(mode === 'edit' ? 'editType' : 'srcType').value;
+        const endpoint = typeVal === 'vod' ? '/api/admin/lookup-vod?q=' : '/api/admin/lookup?q=';
+        const res = await api(endpoint + encodeURIComponent(q));
         if (!res.ok || !res.results || !res.results.length) {
           box.classList.add('hidden');
           return;
         }
-        box.innerHTML = res.results.map((r, i) => `
+        box.innerHTML = res.results.map((r) => `
           <div class="suggest-item" onclick='applySuggestion("${mode}", ${JSON.stringify(r).replace(/'/g, "&#39;")})'>
             ${r.logo ? `<img src="${escapeHtml(r.logo)}" onerror="this.style.display='none'" />` : ''}
             <div>
-              <div style="font-weight:700;font-size:13px">${escapeHtml(r.name)}</div>
-              <div class="suggest-meta">${escapeHtml(r.category)} • ${escapeHtml(r.country || 'INTL')} ${r.logo ? '• Logo hazır' : ''}</div>
+              <div style="font-weight:700;font-size:13px">${escapeHtml(r.name)}${r.year ? ` (${escapeHtml(r.year)})` : ''}</div>
+              <div class="suggest-meta">${escapeHtml(r.category)}${r.country ? ' • ' + escapeHtml(r.country) : ''} ${r.logo ? '• Afiş/Logo hazır' : ''}</div>
             </div>
           </div>
         `).join('');
@@ -423,6 +440,8 @@
       if (mode === 'edit') {
         document.getElementById('editName').value = item.name;
         if (item.logo) document.getElementById('editLogo').value = item.logo;
+        if (item.year) document.getElementById('editYear').value = item.year;
+        if (item.description) document.getElementById('editDesc').value = item.description;
         if (!document.getElementById('editCategory').value.trim()) {
           document.getElementById('editCategory').value = item.category;
         }
@@ -430,6 +449,8 @@
       } else {
         document.getElementById('srcName').value = item.name;
         if (item.logo) document.getElementById('srcLogo').value = item.logo;
+        if (item.year) document.getElementById('srcYear').value = item.year;
+        if (item.description) document.getElementById('srcDesc').value = item.description;
         if (!document.getElementById('srcCategory').value.trim()) {
           document.getElementById('srcCategory').value = item.category;
         }
