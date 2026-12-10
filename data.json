@@ -10,16 +10,6 @@
       "licenseNote": "Online Panel Kaynağı",
       "active": true,
       "order": 1
-    },
-    {
-      "id": "panel-news",
-      "name": "Haber (Panel)",
-      "description": "Uluslararası açık haber yayınları",
-      "url": "https://iptv-org.github.io/iptv/categories/news.m3u",
-      "icon": "newspaper-outline",
-      "licenseNote": "Online Panel Kaynağı",
-      "active": true,
-      "order": 2
     }
   ]
 }
