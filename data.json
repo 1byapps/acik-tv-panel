@@ -26,6 +26,22 @@
       "licenseNote": "Online Panel",
       "active": true,
       "order": 2
+    },
+    {
+      "id": "panel-1796920234183",
+      "type": "vod",
+      "name": "DFeneem",
+      "category": "",
+      "description": "Online M3U listesi",
+      "url": "https://srv13.cdnimages1256.cyou/hls/theprosecutor-2024-bluray-trdualmp4-S8JqdW6NU02.mp4/txt/sublist_2.txt",
+      "logo": "",
+      "fallbackUrl": "",
+      "referer": "",
+      "userAgent": "",
+      "icon": "film-outline",
+      "licenseNote": "Online Panel",
+      "active": true,
+      "order": 3
     }
   ]
 }
