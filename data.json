@@ -46,6 +46,26 @@
       "licenseNote": "Online Panel",
       "active": true,
       "order": 3
+    },
+    {
+      "id": "panel-1796938126346",
+      "type": "live",
+      "name": "7/24 Wrestling",
+      "category": "",
+      "description": "",
+      "year": "",
+      "url": "https://26hrwgorfcmh.windows-devs.top/AccessLog2/108087_SD/apache.m3u8?md5=hzaxHsNx7w90jKmxA8OL2g&expires=1796981276",
+      "logo": "",
+      "subtitleUrl": "",
+      "audioUrl": "",
+      "fallbackUrl": "",
+      "referer": "https://content.afiyukent.one/watch.php/?id=ch87_SD&host=sawlive",
+      "userAgent": "",
+      "episodes": [],
+      "icon": "tv-outline",
+      "licenseNote": "Online Panel",
+      "active": true,
+      "order": 4
     }
   ]
 }
