@@ -26,6 +26,24 @@
       "licenseNote": "Online Panel",
       "active": true,
       "order": 2
+    },
+    {
+      "id": "panel-1796920711196",
+      "type": "vod",
+      "name": "The Matrix",
+      "category": "Film",
+      "description": "Oyuncular: Keanu Reeves, Laurence Fishburne",
+      "year": "1999",
+      "url": "https://s230.rapidrame.com/hls2/01/00026/ja10pl54r7ov_,l,n,.urlset/index-f2-v1-a2.m3u8?t=B2pBifW8QHxqOzGU5UD_Mfj7uVTCVkcYZM2lMSCctCo&s=1796920669&e=14400&f=132526&srv=s427&i=0.0&sp=0&n=gbb8gi2br43cgy4m&p1=s230&p2=s230",
+      "logo": "https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_.jpg",
+      "fallbackUrl": "",
+      "referer": "https://filmmakinesi.to/film/matrix-izle-1999-fmsz3f/",
+      "userAgent": "",
+      "episodes": [],
+      "icon": "film-outline",
+      "licenseNote": "Online Panel",
+      "active": true,
+      "order": 3
     }
   ]
 }
