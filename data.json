@@ -26,26 +26,6 @@
       "licenseNote": "Online Panel",
       "active": true,
       "order": 2
-    },
-    {
-      "id": "panel-1796920711196",
-      "type": "vod",
-      "name": "The Matrix",
-      "category": "Film",
-      "description": "Oyuncular: Keanu Reeves, Laurence Fishburne",
-      "year": "1999",
-      "url": "https://srv12.cdnimages1752.cyou/hls/matrix-1-1999-bluray-trdualmp4-XbzKQO4l7Ih.mp4/txt/sublist_2.txt",
-      "logo": "https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_.jpg",
-      "fallbackUrl": "",
-      "referer": "https://dizigom2.biz/film/matrix#player",
-      "userAgent": "",
-      "episodes": [],
-      "icon": "film-outline",
-      "licenseNote": "Online Panel",
-      "active": true,
-      "order": 3,
-      "subtitleUrl": "",
-      "audioUrl": ""
     }
   ]
 }
