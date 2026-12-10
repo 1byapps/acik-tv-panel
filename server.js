@@ -41,6 +41,78 @@ let memoryData = null;
 let githubSha = null;
 let githubSynced = false;
 
+// In-memory cache for iptv-org channel & logo auto-lookup (refreshed every 12 hours)
+let lookupCache = null;
+let lookupLoadedAt = 0;
+const LOOKUP_TTL_MS = 12 * 60 * 60 * 1000;
+
+const CAT_TR = {
+  news: 'Haber',
+  sports: 'Spor',
+  general: 'Genel',
+  entertainment: 'Eğlence',
+  documentary: 'Belgesel',
+  education: 'Eğitim',
+  science: 'Bilim',
+  music: 'Müzik',
+  kids: 'Çocuk',
+  movies: 'Sinema',
+  series: 'Dizi',
+  business: 'Ekonomi',
+  culture: 'Kültür',
+  lifestyle: 'Yaşam',
+  religious: 'Dini',
+};
+
+function normText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'i')
+    .replace(/ş/g, 's')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function getLookupIndex() {
+  if (lookupCache && Date.now() - lookupLoadedAt < LOOKUP_TTL_MS) {
+    return lookupCache;
+  }
+  const [channelsRes, logosRes] = await Promise.all([
+    fetch('https://iptv-org.github.io/api/channels.json'),
+    fetch('https://iptv-org.github.io/api/logos.json'),
+  ]);
+  const [channels, logos] = await Promise.all([channelsRes.json(), logosRes.json()]);
+
+  const logoMap = new Map();
+  for (const l of logos) {
+    if (!l.channel || !l.url) continue;
+    if (!logoMap.has(l.channel) || l.in_use) {
+      logoMap.set(l.channel, l.url);
+    }
+  }
+
+  lookupCache = channels
+    .filter((c) => !c.is_nsfw && !c.closed && c.name)
+    .map((c) => {
+      const primaryCat = Array.isArray(c.categories) && c.categories[0] ? c.categories[0] : 'general';
+      return {
+        id: c.id,
+        name: c.name,
+        norm: normText(c.name),
+        altNorms: Array.isArray(c.alt_names) ? c.alt_names.map(normText) : [],
+        country: c.country || '',
+        category: CAT_TR[primaryCat.toLowerCase()] || 'Genel',
+        logo: logoMap.get(c.id) || '',
+      };
+    });
+  lookupLoadedAt = Date.now();
+  return lookupCache;
+}
+
 function readLocalData() {
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -393,6 +465,41 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, announcement: data.announcement });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
+      }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/admin/lookup') {
+      const q = (urlObj.searchParams.get('q') || '').trim();
+      const qNorm = normText(q);
+      if (qNorm.length < 2) {
+        return sendJson(res, 200, { ok: true, results: [] });
+      }
+      try {
+        const index = await getLookupIndex();
+        const scored = [];
+        for (const item of index) {
+          let score = 0;
+          if (item.norm === qNorm) score = 100;
+          else if (item.norm.startsWith(qNorm)) score = 80;
+          else if (item.norm.includes(qNorm)) score = 50;
+          else if (item.altNorms.some((a) => a.includes(qNorm))) score = 45;
+          if (!score) continue;
+
+          if (item.country === 'TR') score += 40;
+          if (item.logo) score += 15;
+          scored.push({ score, item });
+        }
+        scored.sort((a, b) => b.score - a.score);
+        const results = scored.slice(0, 8).map(({ item }) => ({
+          id: item.id,
+          name: item.name,
+          logo: item.logo,
+          category: item.category,
+          country: item.country,
+        }));
+        return sendJson(res, 200, { ok: true, results });
+      } catch {
+        return sendJson(res, 200, { ok: false, results: [], error: 'Veritabanına ulaşılamadı' });
       }
     }
 

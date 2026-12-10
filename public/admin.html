@@ -42,6 +42,11 @@
     .hidden { display: none !important; }
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-card { background: #131A26; border: 1px solid #3B82F6; border-radius: 14px; padding: 20px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+    .suggest-box { background: #0B0F17; border: 1px solid #3B82F6; border-radius: 8px; margin-top: 6px; max-height: 240px; overflow-y: auto; }
+    .suggest-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #1E293B; }
+    .suggest-item:hover { background: #1B2435; }
+    .suggest-item img { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; background: #131A26; padding: 2px; }
+    .suggest-meta { font-size: 11px; color: #94A3B8; }
     @media (max-width: 640px) { .row { grid-template-columns: 1fr; } .source-item { flex-direction: column; align-items: flex-start; } }
   </style>
 </head>
@@ -101,11 +106,12 @@
         </div>
         <div class="row">
           <div>
-            <label>Yayın / Film / Liste Adı</label>
-            <input id="srcName" placeholder="Örn: Spor TV veya Film Adı" />
+            <label>Yayın / Film / Liste Adı (Yazınca otomatik logo & isim önerir)</label>
+            <input id="srcName" placeholder="Örn: trt1, ntv, cnn turk, bbc..." oninput="debouncedLookup('add')" autocomplete="off" />
+            <div id="addSuggest" class="suggest-box hidden"></div>
           </div>
           <div>
-            <label>Logo / Afiş (Poster) URL (İsteğe Bağlı)</label>
+            <label>Logo / Afiş (Poster) URL (Otomatik dolar)</label>
             <input id="srcLogo" placeholder="https://ornek.com/logo.png veya afis.jpg" />
           </div>
         </div>
@@ -162,8 +168,9 @@
           <input id="editCategory" list="catPresets" />
         </div>
       </div>
-      <label>Ad</label>
-      <input id="editName" />
+      <label>Ad (Yazınca otomatik logo & isim önerir)</label>
+      <input id="editName" oninput="debouncedLookup('edit')" autocomplete="off" />
+      <div id="editSuggest" class="suggest-box hidden"></div>
       <label>Logo / Afiş (Poster) URL</label>
       <input id="editLogo" placeholder="https://..." />
       <label>Yayın / M3U URL</label>
@@ -380,6 +387,54 @@
       if (!confirm('Bu kaynağı silmek istiyor musun?')) return;
       await api('/api/admin/sources/' + encodeURIComponent(id), { method: 'DELETE' });
       loadDashboard();
+    }
+
+    let lookupTimer = null;
+    function debouncedLookup(mode) {
+      clearTimeout(lookupTimer);
+      const inputId = mode === 'edit' ? 'editName' : 'srcName';
+      const boxId = mode === 'edit' ? 'editSuggest' : 'addSuggest';
+      const q = document.getElementById(inputId).value.trim();
+      const box = document.getElementById(boxId);
+      if (q.length < 2) {
+        box.classList.add('hidden');
+        return;
+      }
+      lookupTimer = setTimeout(async () => {
+        const res = await api('/api/admin/lookup?q=' + encodeURIComponent(q));
+        if (!res.ok || !res.results || !res.results.length) {
+          box.classList.add('hidden');
+          return;
+        }
+        box.innerHTML = res.results.map((r, i) => `
+          <div class="suggest-item" onclick='applySuggestion("${mode}", ${JSON.stringify(r).replace(/'/g, "&#39;")})'>
+            ${r.logo ? `<img src="${escapeHtml(r.logo)}" onerror="this.style.display='none'" />` : ''}
+            <div>
+              <div style="font-weight:700;font-size:13px">${escapeHtml(r.name)}</div>
+              <div class="suggest-meta">${escapeHtml(r.category)} • ${escapeHtml(r.country || 'INTL')} ${r.logo ? '• Logo hazır' : ''}</div>
+            </div>
+          </div>
+        `).join('');
+        box.classList.remove('hidden');
+      }, 280);
+    }
+
+    function applySuggestion(mode, item) {
+      if (mode === 'edit') {
+        document.getElementById('editName').value = item.name;
+        if (item.logo) document.getElementById('editLogo').value = item.logo;
+        if (!document.getElementById('editCategory').value.trim()) {
+          document.getElementById('editCategory').value = item.category;
+        }
+        document.getElementById('editSuggest').classList.add('hidden');
+      } else {
+        document.getElementById('srcName').value = item.name;
+        if (item.logo) document.getElementById('srcLogo').value = item.logo;
+        if (!document.getElementById('srcCategory').value.trim()) {
+          document.getElementById('srcCategory').value = item.category;
+        }
+        document.getElementById('addSuggest').classList.add('hidden');
+      }
     }
 
     async function saveAnnouncement() {
