@@ -81,21 +81,24 @@
             </select>
           </div>
           <div>
-            <label>İkon</label>
-            <select id="srcIcon">
-              <option value="tv-outline">TV</option>
-              <option value="film-outline">Film / Dizi</option>
-              <option value="newspaper-outline">Haber</option>
-              <option value="football-outline">Spor</option>
-              <option value="earth-outline">Belgesel</option>
-              <option value="musical-notes-outline">Müzik</option>
-              <option value="happy-outline">Çocuk</option>
-            </select>
+            <label>Kategori (İsteğe Bağlı / Özel Yazabilirsin)</label>
+            <input id="srcCategory" list="catPresets" placeholder="Örn: Haber, Aksiyon, Dizi, Belgesel" />
+            <datalist id="catPresets">
+              <option value="Genel"></option>
+              <option value="Haber"></option>
+              <option value="Spor"></option>
+              <option value="Belgesel"></option>
+              <option value="Aksiyon"></option>
+              <option value="Komedi"></option>
+              <option value="Dizi"></option>
+              <option value="Çocuk"></option>
+              <option value="Müzik"></option>
+            </datalist>
           </div>
         </div>
-        <label>Liste / İçerik Adı</label>
-        <input id="srcName" placeholder="Örn: Spor Açık Yayınları veya Film Listem" />
-        <label>M3U / M3U8 Bağlantısı (URL)</label>
+        <label>Yayın / Liste Adı</label>
+        <input id="srcName" placeholder="Örn: Spor Açık Yayınları veya Film Adı" />
+        <label>M3U / M3U8 / MP4 Bağlantısı (URL)</label>
         <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya .m3u8" />
         <label>Açıklama</label>
         <input id="srcDesc" placeholder="Kısa açıklama (isteğe bağlı)" />
@@ -188,6 +191,7 @@
             <div class="source-name">
               ${escapeHtml(s.name)}
               <span class="pill" style="background:rgba(59,130,246,0.18);color:#60A5FA">${s.type === 'vod' ? 'FİLM / DİZİ' : 'CANLI TV'}</span>
+              ${s.category ? `<span class="pill" style="background:rgba(245,158,11,0.18);color:#FBBF24">${escapeHtml(s.category)}</span>` : ''}
               <span class="pill ${s.active !== false ? 'on' : 'off'}">${s.active !== false ? 'Aktif' : 'Pasif'}</span>
             </div>
             <div class="source-url">${escapeHtml(s.url)}</div>
@@ -217,17 +221,18 @@
 
     async function addSource() {
       const type = document.getElementById('srcType').value;
+      const category = document.getElementById('srcCategory').value.trim();
       const name = document.getElementById('srcName').value.trim();
       const url = document.getElementById('srcUrl').value.trim();
       const description = document.getElementById('srcDesc').value.trim();
-      const icon = document.getElementById('srcIcon').value;
       const msg = document.getElementById('addMsg');
       const res = await api('/api/admin/sources', {
         method: 'POST',
-        body: JSON.stringify({ type, name, url, description, icon }),
+        body: JSON.stringify({ type, category, name, url, description }),
       });
       if (res.ok) {
         document.getElementById('srcName').value = '';
+        document.getElementById('srcCategory').value = '';
         document.getElementById('srcUrl').value = '';
         document.getElementById('srcDesc').value = '';
         msg.textContent = 'Kaynak eklendi! Uygulamada yenile yapınca anında görünecektir.';

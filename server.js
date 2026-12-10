@@ -125,6 +125,7 @@ const server = http.createServer(async (req, res) => {
         name: s.name,
         description: s.description || 'Online panel kaynağı',
         url: s.url,
+        category: s.category || '',
         icon: s.icon || 'tv-outline',
         isBuiltIn: false,
         licenseNote: s.licenseNote || 'Online Panel',
@@ -136,6 +137,7 @@ const server = http.createServer(async (req, res) => {
         id: s.id,
         name: s.name,
         url: s.url,
+        category: s.category || '',
         isFromPanel: true,
       }));
 
@@ -186,6 +188,7 @@ const server = http.createServer(async (req, res) => {
           id: `panel-${Date.now()}`,
           type: body.type === 'vod' ? 'vod' : 'live',
           name: String(body.name).trim(),
+          category: String(body.category || '').trim(),
           description: String(body.description || 'Online M3U listesi').trim(),
           url: String(body.url).trim(),
           icon: String(body.icon || (body.type === 'vod' ? 'film-outline' : 'tv-outline')).trim(),
