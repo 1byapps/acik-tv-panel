@@ -98,8 +98,18 @@
         </div>
         <label>Yayın / Liste Adı</label>
         <input id="srcName" placeholder="Örn: Spor Açık Yayınları veya Film Adı" />
-        <label>M3U / M3U8 / MP4 Bağlantısı (URL)</label>
-        <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya .m3u8" />
+        <label>M3U / M3U8 / MP4 veya Uzantısız Yayın Adresi (URL)</label>
+        <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya yayın linki" />
+        <div class="row">
+          <div>
+            <label>Yedek Yayın URL (İsteğe Bağlı)</label>
+            <input id="srcFallback" placeholder="Ana link açılmazsa otomatik geçer" />
+          </div>
+          <div>
+            <label>Özel Referer (İsteğe Bağlı)</label>
+            <input id="srcReferer" placeholder="https://yayinci-sitesi.com/" />
+          </div>
+        </div>
         <label>Açıklama</label>
         <input id="srcDesc" placeholder="Kısa açıklama (isteğe bağlı)" />
         <div class="actions">
@@ -224,16 +234,20 @@
       const category = document.getElementById('srcCategory').value.trim();
       const name = document.getElementById('srcName').value.trim();
       const url = document.getElementById('srcUrl').value.trim();
+      const fallbackUrl = document.getElementById('srcFallback').value.trim();
+      const referer = document.getElementById('srcReferer').value.trim();
       const description = document.getElementById('srcDesc').value.trim();
       const msg = document.getElementById('addMsg');
       const res = await api('/api/admin/sources', {
         method: 'POST',
-        body: JSON.stringify({ type, category, name, url, description }),
+        body: JSON.stringify({ type, category, name, url, fallbackUrl, referer, description }),
       });
       if (res.ok) {
         document.getElementById('srcName').value = '';
         document.getElementById('srcCategory').value = '';
         document.getElementById('srcUrl').value = '';
+        document.getElementById('srcFallback').value = '';
+        document.getElementById('srcReferer').value = '';
         document.getElementById('srcDesc').value = '';
         msg.textContent = 'Kaynak eklendi! Uygulamada yenile yapınca anında görünecektir.';
         loadDashboard();
