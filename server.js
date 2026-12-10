@@ -331,6 +331,8 @@ const server = http.createServer(async (req, res) => {
         posterUrl: s.logo || '',
         description: s.description || '',
         year: s.year || '',
+        subtitleUrl: s.subtitleUrl || '',
+        audioUrl: s.audioUrl || '',
         fallbackUrl: s.fallbackUrl || '',
         referer: s.referer || '',
         userAgent: s.userAgent || '',
@@ -414,6 +416,8 @@ const server = http.createServer(async (req, res) => {
           year: String(body.year || '').trim(),
           url: String(body.url || '').trim(),
           logo: String(body.logo || '').trim(),
+          subtitleUrl: String(body.subtitleUrl || '').trim(),
+          audioUrl: String(body.audioUrl || '').trim(),
           fallbackUrl: String(body.fallbackUrl || '').trim(),
           referer: String(body.referer || '').trim(),
           userAgent: String(body.userAgent || '').trim(),
@@ -452,6 +456,8 @@ const server = http.createServer(async (req, res) => {
           episode,
           title: String(body.title || `${season}. Sezon ${episode}. Bölüm`).trim(),
           url: String(body.url).trim(),
+          subtitleUrl: String(body.subtitleUrl || '').trim(),
+          audioUrl: String(body.audioUrl || '').trim(),
           fallbackUrl: String(body.fallbackUrl || '').trim(),
         };
         src.episodes.push(ep);

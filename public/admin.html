@@ -119,6 +119,16 @@
         <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya yayın linki" />
         <div class="row">
           <div>
+            <label>Harici Altyazı URL (.srt / .vtt — İsteğe Bağlı)</label>
+            <input id="srcSubtitle" placeholder="https://ornek.com/turkce.srt veya .vtt" />
+          </div>
+          <div>
+            <label>Harici Ses / Dublaj URL (.mp3 / .m4a / .m3u8 — İsteğe Bağlı)</label>
+            <input id="srcAudio" placeholder="https://ornek.com/tr-dublaj.m4a veya .mp3" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
             <label>Yedek Yayın URL (İsteğe Bağlı)</label>
             <input id="srcFallback" placeholder="Ana link açılmazsa otomatik geçer" />
           </div>
@@ -178,6 +188,16 @@
       <input id="epTitle" placeholder="Örn: Pilot veya 1. Bölüm" />
       <label>Bölüm Yayın URL (.m3u8 / .mp4 / uzantısız link)</label>
       <input id="epUrl" placeholder="https://..." />
+      <div class="row">
+        <div>
+          <label>Altyazı URL (.srt / .vtt — İsteğe Bağlı)</label>
+          <input id="epSubtitle" placeholder="https://.../tr.srt" />
+        </div>
+        <div>
+          <label>Harici Ses / Dublaj URL (İsteğe Bağlı)</label>
+          <input id="epAudio" placeholder="https://.../tr.m4a" />
+        </div>
+      </div>
       <label>Yedek URL (İsteğe Bağlı)</label>
       <input id="epFallback" placeholder="https://..." />
       <div class="actions">
@@ -217,6 +237,16 @@
       <input id="editLogo" placeholder="https://..." />
       <label>Yayın / M3U URL</label>
       <input id="editUrl" />
+      <div class="row">
+        <div>
+          <label>Harici Altyazı URL (.srt / .vtt)</label>
+          <input id="editSubtitle" placeholder="https://.../tr.srt" />
+        </div>
+        <div>
+          <label>Harici Ses / Dublaj URL</label>
+          <input id="editAudio" placeholder="https://.../tr.m4a" />
+        </div>
+      </div>
       <div class="row">
         <div>
           <label>Yedek URL</label>
@@ -357,6 +387,8 @@
         name: document.getElementById('srcName').value.trim(),
         logo: document.getElementById('srcLogo').value.trim(),
         url: document.getElementById('srcUrl').value.trim(),
+        subtitleUrl: document.getElementById('srcSubtitle').value.trim(),
+        audioUrl: document.getElementById('srcAudio').value.trim(),
         fallbackUrl: document.getElementById('srcFallback').value.trim(),
         year: document.getElementById('srcYear').value.trim(),
         referer: document.getElementById('srcReferer').value.trim(),
@@ -365,7 +397,7 @@
       const msg = document.getElementById('addMsg');
       const res = await api('/api/admin/sources', { method: 'POST', body: JSON.stringify(payload) });
       if (res.ok) {
-        ['srcName', 'srcCategory', 'srcLogo', 'srcUrl', 'srcFallback', 'srcYear', 'srcReferer', 'srcDesc'].forEach(
+        ['srcName', 'srcCategory', 'srcLogo', 'srcUrl', 'srcSubtitle', 'srcAudio', 'srcFallback', 'srcYear', 'srcReferer', 'srcDesc'].forEach(
           id => (document.getElementById(id).value = '')
         );
         msg.textContent = 'Eklendi ve kaydedildi!';
@@ -384,6 +416,8 @@
       document.getElementById('editName').value = s.name || '';
       document.getElementById('editLogo').value = s.logo || '';
       document.getElementById('editUrl').value = s.url || '';
+      document.getElementById('editSubtitle').value = s.subtitleUrl || '';
+      document.getElementById('editAudio').value = s.audioUrl || '';
       document.getElementById('editFallback').value = s.fallbackUrl || '';
       document.getElementById('editYear').value = s.year || '';
       document.getElementById('editReferer').value = s.referer || '';
@@ -405,6 +439,8 @@
           name: document.getElementById('editName').value.trim(),
           logo: document.getElementById('editLogo').value.trim(),
           url: document.getElementById('editUrl').value.trim(),
+          subtitleUrl: document.getElementById('editSubtitle').value.trim(),
+          audioUrl: document.getElementById('editAudio').value.trim(),
           fallbackUrl: document.getElementById('editFallback').value.trim(),
           year: document.getElementById('editYear').value.trim(),
           referer: document.getElementById('editReferer').value.trim(),
@@ -427,6 +463,8 @@
       document.getElementById('epNumber').value = lastEp ? lastEp.episode + 1 : 1;
       document.getElementById('epTitle').value = '';
       document.getElementById('epUrl').value = '';
+      document.getElementById('epSubtitle').value = '';
+      document.getElementById('epAudio').value = '';
       document.getElementById('epFallback').value = '';
       renderEpisodeList(s.id, eps);
       document.getElementById('episodesModal').classList.remove('hidden');
@@ -470,17 +508,21 @@
       const episode = parseInt(document.getElementById('epNumber').value, 10) || 1;
       const title = document.getElementById('epTitle').value.trim();
       const url = document.getElementById('epUrl').value.trim();
+      const subtitleUrl = document.getElementById('epSubtitle').value.trim();
+      const audioUrl = document.getElementById('epAudio').value.trim();
       const fallbackUrl = document.getElementById('epFallback').value.trim();
       const msg = document.getElementById('epMsg');
       if (!url) { msg.textContent = 'Bölüm URL zorunludur.'; return; }
       const res = await api('/api/admin/sources/' + encodeURIComponent(sourceId) + '/episodes', {
         method: 'POST',
-        body: JSON.stringify({ season, episode, title, url, fallbackUrl }),
+        body: JSON.stringify({ season, episode, title, url, subtitleUrl, audioUrl, fallbackUrl }),
       });
       if (res.ok) {
         document.getElementById('epNumber').value = episode + 1;
         document.getElementById('epTitle').value = '';
         document.getElementById('epUrl').value = '';
+        document.getElementById('epSubtitle').value = '';
+        document.getElementById('epAudio').value = '';
         document.getElementById('epFallback').value = '';
         msg.textContent = 'Bölüm eklendi!';
         renderEpisodeList(sourceId, res.episodes || []);
