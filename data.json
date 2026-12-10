@@ -26,6 +26,26 @@
       "licenseNote": "Online Panel",
       "active": true,
       "order": 2
+    },
+    {
+      "id": "panel-1796937245495",
+      "type": "vod",
+      "name": "The Godfather",
+      "category": "Film",
+      "description": "Oyuncular: Marlon Brando, Al Pacino",
+      "year": "1972",
+      "url": "https://s230.rapidrame.com/hls2/01/00033/nqbqopwnin9r_,l,n,.urlset/index-f2-v1-a1.m3u8?t=KiiR466lyaSlt2C6zyqmSYVsv6E4GEFdyD7iCoDIIFQ&s=1796937167&e=14400&f=167410&srv=s427&i=0.0&sp=0&n=ygotnmyt07f6bab4&p1=s230&p2=s230",
+      "logo": "https://m.media-amazon.com/images/M/MV5BNGEwYjgwOGQtYjg5ZS00Njc1LTk2ZGEtM2QwZWQ2NjdhZTE5XkEyXkFqcGc@._V1_.jpg",
+      "subtitleUrl": "",
+      "audioUrl": "",
+      "fallbackUrl": "",
+      "referer": "",
+      "userAgent": "",
+      "episodes": [],
+      "icon": "film-outline",
+      "licenseNote": "Online Panel",
+      "active": true,
+      "order": 3
     }
   ]
 }
