@@ -71,27 +71,32 @@
       </div>
 
       <div class="card">
-        <h2>Yeni M3U Listesi Ekle</h2>
+        <h2>Yeni M3U / M3U8 Listesi Ekle</h2>
         <div class="row">
           <div>
-            <label>Liste Adı</label>
-            <input id="srcName" placeholder="Örn: Spor Açık Yayınları" />
+            <label>Bölüm Türü</label>
+            <select id="srcType">
+              <option value="live">Canlı TV</option>
+              <option value="vod">Film & Dizi (VOD)</option>
+            </select>
           </div>
           <div>
             <label>İkon</label>
             <select id="srcIcon">
               <option value="tv-outline">TV</option>
+              <option value="film-outline">Film / Dizi</option>
               <option value="newspaper-outline">Haber</option>
               <option value="football-outline">Spor</option>
-              <option value="film-outline">Sinema</option>
               <option value="earth-outline">Belgesel</option>
               <option value="musical-notes-outline">Müzik</option>
               <option value="happy-outline">Çocuk</option>
             </select>
           </div>
         </div>
+        <label>Liste / İçerik Adı</label>
+        <input id="srcName" placeholder="Örn: Spor Açık Yayınları veya Film Listem" />
         <label>M3U / M3U8 Bağlantısı (URL)</label>
-        <input id="srcUrl" placeholder="https://ornek.com/liste.m3u" />
+        <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya .m3u8" />
         <label>Açıklama</label>
         <input id="srcDesc" placeholder="Kısa açıklama (isteğe bağlı)" />
         <div class="actions">
@@ -182,6 +187,7 @@
           <div class="source-info">
             <div class="source-name">
               ${escapeHtml(s.name)}
+              <span class="pill" style="background:rgba(59,130,246,0.18);color:#60A5FA">${s.type === 'vod' ? 'FİLM / DİZİ' : 'CANLI TV'}</span>
               <span class="pill ${s.active !== false ? 'on' : 'off'}">${s.active !== false ? 'Aktif' : 'Pasif'}</span>
             </div>
             <div class="source-url">${escapeHtml(s.url)}</div>
@@ -210,6 +216,7 @@
     }
 
     async function addSource() {
+      const type = document.getElementById('srcType').value;
       const name = document.getElementById('srcName').value.trim();
       const url = document.getElementById('srcUrl').value.trim();
       const description = document.getElementById('srcDesc').value.trim();
@@ -217,7 +224,7 @@
       const msg = document.getElementById('addMsg');
       const res = await api('/api/admin/sources', {
         method: 'POST',
-        body: JSON.stringify({ name, url, description, icon }),
+        body: JSON.stringify({ type, name, url, description, icon }),
       });
       if (res.ok) {
         document.getElementById('srcName').value = '';

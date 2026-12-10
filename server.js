@@ -114,9 +114,12 @@ const server = http.createServer(async (req, res) => {
   // Public App Config API (consumed by Açık TV mobile & Android TV Box app)
   if (req.method === 'GET' && pathname === '/api/config') {
     const data = readData();
-    const activeSources = (data.sources || [])
+    const sortedActive = (data.sources || [])
       .filter((s) => s.active !== false)
-      .sort((a, b) => (a.order || 99) - (b.order || 99))
+      .sort((a, b) => (a.order || 99) - (b.order || 99));
+
+    const activeSources = sortedActive
+      .filter((s) => (s.type || 'live') !== 'vod')
       .map((s) => ({
         id: s.id,
         name: s.name,
@@ -127,11 +130,21 @@ const server = http.createServer(async (req, res) => {
         licenseNote: s.licenseNote || 'Online Panel',
       }));
 
+    const vodSources = sortedActive
+      .filter((s) => s.type === 'vod')
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        url: s.url,
+        isFromPanel: true,
+      }));
+
     return sendJson(res, 200, {
       ok: true,
       updatedAt: new Date().toISOString(),
       announcement: data.announcement || '',
       sources: activeSources,
+      vodSources,
     });
   }
 
@@ -171,10 +184,11 @@ const server = http.createServer(async (req, res) => {
         const data = readData();
         const item = {
           id: `panel-${Date.now()}`,
+          type: body.type === 'vod' ? 'vod' : 'live',
           name: String(body.name).trim(),
           description: String(body.description || 'Online M3U listesi').trim(),
           url: String(body.url).trim(),
-          icon: String(body.icon || 'tv-outline').trim(),
+          icon: String(body.icon || (body.type === 'vod' ? 'film-outline' : 'tv-outline')).trim(),
           licenseNote: String(body.licenseNote || 'Online Panel').trim(),
           active: true,
           order: (data.sources?.length || 0) + 1,
