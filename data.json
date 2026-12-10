@@ -10,6 +10,22 @@
       "licenseNote": "Online Panel Kaynağı",
       "active": true,
       "order": 1
+    },
+    {
+      "id": "panel-1796919972962",
+      "type": "live",
+      "name": "Bein Spor 1",
+      "category": "Spor",
+      "description": "Online M3U listesi",
+      "url": "https://zeus324226.cfd/m/AQ_b_k6Gpqj7Qy0i_yKxcXMFiQaOoKT7G8T88uPqxAD7OMpACFB_8_FO-A",
+      "logo": "",
+      "fallbackUrl": "",
+      "referer": "https://zeustv278.live/",
+      "userAgent": "",
+      "icon": "tv-outline",
+      "licenseNote": "Online Panel",
+      "active": true,
+      "order": 2
     }
   ]
 }
