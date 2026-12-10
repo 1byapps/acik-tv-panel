@@ -273,6 +273,120 @@ function isAuthorized(req) {
   return token && activeTokens.has(token);
 }
 
+async function lookupVodMetadataSingle(q) {
+  if (!q || q.length < 2) return null;
+  try {
+    if (TMDB_API_KEY) {
+      const tmdbRes = await fetch(
+        `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(TMDB_API_KEY)}&language=tr-TR&query=${encodeURIComponent(q)}`
+      );
+      if (tmdbRes.ok) {
+        const tmdbJson = await tmdbRes.json();
+        const first = (tmdbJson.results || []).find(
+          (i) => i.media_type === 'movie' || i.media_type === 'tv'
+        );
+        if (first) {
+          return {
+            name: first.title || first.name || q,
+            year: (first.release_date || first.first_air_date || '').slice(0, 4),
+            logo: first.poster_path ? `https://image.tmdb.org/t/p/w500${first.poster_path}` : '',
+            category: first.media_type === 'tv' ? 'Dizi' : 'Film',
+            description: (first.overview || '').trim(),
+          };
+        }
+      }
+    }
+
+    const imdbRes = await fetch(
+      `https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(q.toLowerCase())}.json`
+    );
+    if (imdbRes.ok) {
+      const imdbJson = await imdbRes.json();
+      const first = (imdbJson.d || []).find(
+        (d) => d.l && (d.qid === 'movie' || d.qid === 'tvSeries' || d.qid === 'tvMiniSeries')
+      );
+      if (first) {
+        return {
+          name: first.l,
+          year: first.y ? String(first.y) : '',
+          logo: first.i?.imageUrl || '',
+          category: first.qid === 'movie' ? 'Film' : 'Dizi',
+          description: first.s ? `Oyuncular: ${first.s}` : '',
+        };
+      }
+    }
+  } catch {
+    // Ignore lookup failure on individual item
+  }
+  return null;
+}
+
+function parseBulkLines(rawText, defaultType, defaultCategory) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const parsed = [];
+
+  // Mode 1: Raw M3U (#EXTINF) content
+  if (text.includes('#EXTINF:')) {
+    let curMeta = null;
+    for (const line of lines) {
+      if (line.startsWith('#EXTINF:')) {
+        curMeta = line;
+        continue;
+      }
+      if (line.startsWith('#')) continue;
+      if (curMeta && /^https?:\/\//i.test(line)) {
+        const comma = curMeta.indexOf(',');
+        const name = (comma >= 0 ? curMeta.slice(comma + 1).trim() : '') || 'İsimsiz';
+        const logoMatch = curMeta.match(/tvg-logo="([^"]*)"/i);
+        const catMatch = curMeta.match(/group-title="([^"]*)"/i);
+        parsed.push({
+          type: defaultType,
+          name,
+          category: (catMatch?.[1] || defaultCategory || '').split(';')[0].trim(),
+          logo: logoMatch?.[1]?.trim() || '',
+          url: line,
+        });
+        curMeta = null;
+      }
+    }
+    return parsed;
+  }
+
+  // Mode 2: Pipe-separated lines:
+  // "Name | Category | URL"  OR  "Name | URL"  OR  "Name | Category | URL | PosterURL"
+  for (const line of lines) {
+    const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2) continue;
+    let name = parts[0];
+    let category = defaultCategory || '';
+    let url = '';
+    let logo = '';
+
+    if (parts.length === 2) {
+      url = parts[1];
+    } else if (parts.length === 3) {
+      if (/^https?:\/\//i.test(parts[1])) {
+        url = parts[1];
+        logo = parts[2];
+      } else {
+        category = parts[1];
+        url = parts[2];
+      }
+    } else {
+      category = parts[1];
+      url = parts[2];
+      logo = parts[3];
+    }
+
+    if (/^https?:\/\//i.test(url)) {
+      parsed.push({ type: defaultType, name, category, logo, url });
+    }
+  }
+  return parsed;
+}
+
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host}`);
   const pathname = urlObj.pathname;
@@ -430,6 +544,72 @@ const server = http.createServer(async (req, res) => {
         data.sources.push(item);
         await persistData(data);
         return sendJson(res, 201, { ok: true, source: item });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message });
+      }
+    }
+
+    // Bulk import multiple movies, series, or channels at once (with optional auto-poster/synopsis)
+    if (req.method === 'POST' && pathname === '/api/admin/bulk-import') {
+      try {
+        const body = await readBody(req);
+        const type = body.type === 'vod' ? 'vod' : 'live';
+        const defaultCategory = String(body.category || '').trim();
+        const autoMeta = body.autoMeta !== false && type === 'vod';
+        const rawItems = parseBulkLines(body.text, type, defaultCategory);
+
+        if (rawItems.length === 0) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: 'Geçerli satır bulunamadı. Örnek: Film Adı | Kategori | https://...m3u8',
+          });
+        }
+
+        const data = getData();
+        const existingUrls = new Set((data.sources || []).map((s) => s.url));
+        const toAdd = rawItems.filter((it) => !existingUrls.has(it.url)).slice(0, 100);
+
+        // Fetch poster/year/synopsis in small parallel batches if autoMeta is enabled
+        const enriched = [];
+        const batchSize = 5;
+        for (let i = 0; i < toAdd.length; i += batchSize) {
+          const batch = toAdd.slice(i, i + batchSize);
+          const resolved = await Promise.all(
+            batch.map(async (it) => {
+              let meta = null;
+              if (autoMeta && !it.logo) {
+                meta = await lookupVodMetadataSingle(it.name);
+              }
+              return {
+                id: `panel-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+                type: it.type,
+                name: meta?.name || it.name,
+                category: it.category || meta?.category || (type === 'vod' ? 'Film' : 'Genel'),
+                description: meta?.description || '',
+                year: meta?.year || '',
+                url: it.url,
+                logo: it.logo || meta?.logo || '',
+                fallbackUrl: '',
+                referer: String(body.referer || '').trim(),
+                userAgent: '',
+                episodes: [],
+                icon: type === 'vod' ? 'film-outline' : 'tv-outline',
+                licenseNote: 'Online Panel',
+                active: true,
+                order: (data.sources?.length || 0) + enriched.length + 1,
+              };
+            })
+          );
+          enriched.push(...resolved);
+        }
+
+        data.sources.push(...enriched);
+        await persistData(data);
+        return sendJson(res, 201, {
+          ok: true,
+          addedCount: enriched.length,
+          skippedCount: rawItems.length - toAdd.length,
+        });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }

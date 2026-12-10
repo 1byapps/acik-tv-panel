@@ -150,6 +150,33 @@
       </div>
 
       <div class="card">
+        <h2>⚡ Toplu Film / Dizi / Kanal Ekle (Tek Seferde 100 İçeriğe Kadar)</h2>
+        <div class="row">
+          <div>
+            <label>Toplu Bölüm Türü</label>
+            <select id="bulkType">
+              <option value="vod">Film & Dizi (VOD)</option>
+              <option value="live">Canlı TV</option>
+            </select>
+          </div>
+          <div>
+            <label>Varsayılan Kategori (Satırda yoksa kullanılır)</label>
+            <input id="bulkCategory" list="catPresets" placeholder="Örn: Film, Aksiyon, Spor" />
+          </div>
+        </div>
+        <label>Liste (Her satıra: <code>Film Adı | Kategori | Yayın URL</code> veya doğrudan <code>#EXTINF</code> M3U yapıştır)</label>
+        <textarea id="bulkText" rows="6" style="width:100%;background:#1B2435;border:1px solid #253147;color:#F8FAFC;padding:10px 13px;border-radius:8px;font-size:13px;font-family:monospace" placeholder="The Godfather | Film | https://ornek.com/godfather.m3u8&#10;Inception | Bilim Kurgu | https://ornek.com/inception.mp4&#10;Interstellar | Bilim Kurgu | https://ornek.com/interstellar.m3u8"></textarea>
+        <div class="actions" style="justify-content:space-between">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:#F8FAFC;font-size:13px">
+            <input type="checkbox" id="bulkAutoMeta" checked style="width:auto" />
+            Afiş, Yıl ve Özeti Otomatik Bul (Film/Dizi)
+          </label>
+          <button class="success" onclick="bulkImport()">⚡ Hepsini Toplu Ekle</button>
+        </div>
+        <div id="bulkMsg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
         <h2>Uygulama İçi Duyuru (İsteğe Bağlı)</h2>
         <input id="announcementInput" placeholder="Örn: Yeni açık belgesel kanalları eklendi!" />
         <div class="actions">
@@ -621,6 +648,35 @@
           document.getElementById('srcCategory').value = item.category;
         }
         document.getElementById('addSuggest').classList.add('hidden');
+      }
+    }
+
+    async function bulkImport() {
+      const type = document.getElementById('bulkType').value;
+      const category = document.getElementById('bulkCategory').value.trim();
+      const text = document.getElementById('bulkText').value.trim();
+      const autoMeta = document.getElementById('bulkAutoMeta').checked;
+      const msg = document.getElementById('bulkMsg');
+      if (!text) {
+        msg.textContent = 'Lütfen en az bir satır yapıştırın.';
+        return;
+      }
+      msg.textContent = 'İçe aktarılıyor ve afiş/özetler bulunuyor, lütfen bekleyin...';
+      const res = await api('/api/admin/bulk-import', {
+        method: 'POST',
+        body: JSON.stringify({ type, category, text, autoMeta }),
+      });
+      if (res.ok) {
+        document.getElementById('bulkText').value = '';
+        msg.textContent =
+          'Tamamlandı! ' +
+          res.addedCount +
+          ' içerik eklendi' +
+          (res.skippedCount ? ' (' + res.skippedCount + ' tekrar eden atlandı)' : '') +
+          '.';
+        loadDashboard();
+      } else {
+        msg.textContent = res.error || 'Toplu ekleme başarısız.';
       }
     }
 
