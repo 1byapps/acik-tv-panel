@@ -327,7 +327,7 @@ const server = http.createServer(async (req, res) => {
       .map((s) => ({
         id: s.id,
         name: s.name,
-        url: s.url,
+        url: s.url || '',
         posterUrl: s.logo || '',
         description: s.description || '',
         year: s.year || '',
@@ -335,6 +335,11 @@ const server = http.createServer(async (req, res) => {
         referer: s.referer || '',
         userAgent: s.userAgent || '',
         category: s.category || '',
+        episodes: Array.isArray(s.episodes)
+          ? [...s.episodes].sort(
+              (a, b) => (a.season - b.season) || (a.episode - b.episode)
+            )
+          : [],
         isFromPanel: true,
       }));
 
@@ -390,23 +395,30 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/admin/sources') {
       try {
         const body = await readBody(req);
-        if (!body.name || !body.url) {
-          return sendJson(res, 400, { ok: false, error: 'Ad ve URL zorunludur.' });
+        const isVod = body.type === 'vod';
+        if (!body.name || (!isVod && !body.url)) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: isVod
+              ? 'Film/Dizi adı zorunludur (dizi için URL boş bırakılıp bölüm eklenebilir).'
+              : 'Ad ve URL zorunludur.',
+          });
         }
         const data = getData();
         const item = {
           id: `panel-${Date.now()}`,
-          type: body.type === 'vod' ? 'vod' : 'live',
+          type: isVod ? 'vod' : 'live',
           name: String(body.name).trim(),
           category: String(body.category || '').trim(),
           description: String(body.description || '').trim(),
           year: String(body.year || '').trim(),
-          url: String(body.url).trim(),
+          url: String(body.url || '').trim(),
           logo: String(body.logo || '').trim(),
           fallbackUrl: String(body.fallbackUrl || '').trim(),
           referer: String(body.referer || '').trim(),
           userAgent: String(body.userAgent || '').trim(),
-          icon: String(body.icon || (body.type === 'vod' ? 'film-outline' : 'tv-outline')).trim(),
+          episodes: Array.isArray(body.episodes) ? body.episodes : [],
+          icon: String(body.icon || (isVod ? 'film-outline' : 'tv-outline')).trim(),
           licenseNote: String(body.licenseNote || 'Online Panel').trim(),
           active: true,
           order: (data.sources?.length || 0) + 1,
@@ -417,6 +429,51 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }
+    }
+
+    // Add an episode to a VOD series
+    const epPostMatch = pathname.match(/^\/api\/admin\/sources\/([^/]+)\/episodes$/);
+    if (req.method === 'POST' && epPostMatch) {
+      const id = decodeURIComponent(epPostMatch[1]);
+      try {
+        const body = await readBody(req);
+        if (!body.url) {
+          return sendJson(res, 400, { ok: false, error: 'Bölüm yayın URL zorunludur.' });
+        }
+        const data = getData();
+        const src = data.sources.find((s) => s.id === id);
+        if (!src) return sendJson(res, 404, { ok: false, error: 'Dizi bulunamadı' });
+        if (!Array.isArray(src.episodes)) src.episodes = [];
+        const season = Math.max(1, parseInt(body.season, 10) || 1);
+        const episode = Math.max(1, parseInt(body.episode, 10) || src.episodes.length + 1);
+        const ep = {
+          id: `ep-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          season,
+          episode,
+          title: String(body.title || `${season}. Sezon ${episode}. Bölüm`).trim(),
+          url: String(body.url).trim(),
+          fallbackUrl: String(body.fallbackUrl || '').trim(),
+        };
+        src.episodes.push(ep);
+        src.episodes.sort((a, b) => (a.season - b.season) || (a.episode - b.episode));
+        await persistData(data);
+        return sendJson(res, 201, { ok: true, episode: ep, episodes: src.episodes });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message });
+      }
+    }
+
+    // Delete an episode from a VOD series
+    const epDelMatch = pathname.match(/^\/api\/admin\/sources\/([^/]+)\/episodes\/([^/]+)$/);
+    if (req.method === 'DELETE' && epDelMatch) {
+      const id = decodeURIComponent(epDelMatch[1]);
+      const epId = decodeURIComponent(epDelMatch[2]);
+      const data = getData();
+      const src = data.sources.find((s) => s.id === id);
+      if (!src) return sendJson(res, 404, { ok: false, error: 'Dizi bulunamadı' });
+      src.episodes = (src.episodes || []).filter((e) => e.id !== epId);
+      await persistData(data);
+      return sendJson(res, 200, { ok: true, episodes: src.episodes });
     }
 
     if (req.method === 'PUT' && pathname.startsWith('/api/admin/sources/')) {

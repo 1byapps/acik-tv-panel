@@ -115,7 +115,7 @@
             <input id="srcLogo" placeholder="https://ornek.com/logo.png veya afis.jpg" />
           </div>
         </div>
-        <label>M3U / M3U8 / MP4 veya Uzantısız Yayın Adresi (URL)</label>
+        <label>M3U / M3U8 / MP4 Yayın Adresi (Dizi için boş bırakıp aşağıdan Sezon/Bölüm ekleyebilirsin)</label>
         <input id="srcUrl" placeholder="https://ornek.com/liste.m3u veya yayın linki" />
         <div class="row">
           <div>
@@ -151,6 +151,43 @@
       <div class="card">
         <h2>Yayınlar & Kaynaklar (<span id="srcCount">0</span>)</h2>
         <div id="sourceList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Episodes Modal (Seasons & Episodes Manager) -->
+  <div id="episodesModal" class="modal-bg hidden" onclick="if(event.target===this) closeEpisodes()">
+    <div class="modal-card" style="max-width:640px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h2 id="epModalTitle">Sezon & Bölüm Yönetimi</h2>
+        <button class="secondary icon-btn" onclick="closeEpisodes()">Kapat</button>
+      </div>
+      <input type="hidden" id="epSourceId" />
+
+      <div class="row">
+        <div>
+          <label>Sezon No</label>
+          <input id="epSeason" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label>Bölüm No</label>
+          <input id="epNumber" type="number" min="1" value="1" />
+        </div>
+      </div>
+      <label>Bölüm Başlığı (Boş bırakılırsa otomatik "1. Sezon 1. Bölüm" olur)</label>
+      <input id="epTitle" placeholder="Örn: Pilot veya 1. Bölüm" />
+      <label>Bölüm Yayın URL (.m3u8 / .mp4 / uzantısız link)</label>
+      <input id="epUrl" placeholder="https://..." />
+      <label>Yedek URL (İsteğe Bağlı)</label>
+      <input id="epFallback" placeholder="https://..." />
+      <div class="actions">
+        <button class="success" onclick="addEpisode()">+ Bölüm Ekle</button>
+      </div>
+      <div id="epMsg" class="status-msg"></div>
+
+      <div style="margin-top:16px;border-top:1px solid #253147;padding-top:12px">
+        <h3 style="font-size:14px;margin-bottom:10px">Ekli Sezonlar ve Bölümler</h3>
+        <div id="epList"></div>
       </div>
     </div>
   </div>
@@ -284,11 +321,12 @@
               ${s.category ? `<span class="pill" style="background:rgba(245,158,11,0.18);color:#FBBF24">${escapeHtml(s.category)}</span>` : ''}
               <span class="pill ${s.active !== false ? 'on' : 'off'}">${s.active !== false ? 'Aktif' : 'Pasif'}</span>
             </div>
-            <div class="source-url">${escapeHtml(s.url)}</div>
+            <div class="source-url">${escapeHtml(s.url || (s.episodes?.length ? s.episodes.length + ' bölüm tanımlı' : 'Henüz bölüm eklenmedi'))}</div>
           </div>
           <div class="actions" style="margin-top:0">
             <button class="secondary icon-btn" onclick="moveSource(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
             <button class="secondary icon-btn" onclick="moveSource(${idx}, 1)" ${idx === sources.length - 1 ? 'disabled' : ''}>▼</button>
+            ${s.type === 'vod' ? `<button class="success" onclick="openEpisodes('${s.id}')">Sezon/Bölüm (${(s.episodes || []).length})</button>` : ''}
             <button class="secondary" onclick="openEdit('${s.id}')">Düzenle</button>
             <button class="secondary" onclick="toggleSource('${s.id}', ${s.active === false})">${s.active !== false ? 'Pasif' : 'Aktif'}</button>
             <button class="danger" onclick="deleteSource('${s.id}')">Sil</button>
@@ -375,6 +413,92 @@
       });
       closeEdit();
       loadDashboard();
+    }
+
+    function openEpisodes(id) {
+      const s = currentSources.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('epSourceId').value = s.id;
+      document.getElementById('epModalTitle').textContent = s.name + ' — Sezon & Bölümler';
+      document.getElementById('epMsg').textContent = '';
+      const eps = s.episodes || [];
+      const lastEp = eps[eps.length - 1];
+      document.getElementById('epSeason').value = lastEp ? lastEp.season : 1;
+      document.getElementById('epNumber').value = lastEp ? lastEp.episode + 1 : 1;
+      document.getElementById('epTitle').value = '';
+      document.getElementById('epUrl').value = '';
+      document.getElementById('epFallback').value = '';
+      renderEpisodeList(s.id, eps);
+      document.getElementById('episodesModal').classList.remove('hidden');
+    }
+
+    function closeEpisodes() {
+      document.getElementById('episodesModal').classList.add('hidden');
+    }
+
+    function renderEpisodeList(sourceId, episodes) {
+      const el = document.getElementById('epList');
+      if (!episodes || !episodes.length) {
+        el.innerHTML = '<div class="sub">Henüz bölüm eklenmedi. Yukarıdan sezon ve bölüm ekleyebilirsiniz.</div>';
+        return;
+      }
+      const bySeason = {};
+      episodes.forEach(ep => {
+        const s = ep.season || 1;
+        if (!bySeason[s]) bySeason[s] = [];
+        bySeason[s].push(ep);
+      });
+      el.innerHTML = Object.keys(bySeason).sort((a, b) => Number(a) - Number(b)).map(season => `
+        <div style="margin-bottom:12px">
+          <div style="font-size:13px;font-weight:700;color:#60A5FA;margin-bottom:6px">${season}. Sezon (${bySeason[season].length} Bölüm)</div>
+          ${bySeason[season].map(ep => `
+            <div class="source-item" style="padding:10px;margin-bottom:6px">
+              <div class="source-info">
+                <div class="source-name" style="font-size:13px">S${ep.season} B${ep.episode} • ${escapeHtml(ep.title)}</div>
+                <div class="source-url">${escapeHtml(ep.url)}</div>
+              </div>
+              <button class="danger icon-btn" onclick="deleteEpisode('${sourceId}', '${ep.id}')">Sil</button>
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+
+    async function addEpisode() {
+      const sourceId = document.getElementById('epSourceId').value;
+      const season = parseInt(document.getElementById('epSeason').value, 10) || 1;
+      const episode = parseInt(document.getElementById('epNumber').value, 10) || 1;
+      const title = document.getElementById('epTitle').value.trim();
+      const url = document.getElementById('epUrl').value.trim();
+      const fallbackUrl = document.getElementById('epFallback').value.trim();
+      const msg = document.getElementById('epMsg');
+      if (!url) { msg.textContent = 'Bölüm URL zorunludur.'; return; }
+      const res = await api('/api/admin/sources/' + encodeURIComponent(sourceId) + '/episodes', {
+        method: 'POST',
+        body: JSON.stringify({ season, episode, title, url, fallbackUrl }),
+      });
+      if (res.ok) {
+        document.getElementById('epNumber').value = episode + 1;
+        document.getElementById('epTitle').value = '';
+        document.getElementById('epUrl').value = '';
+        document.getElementById('epFallback').value = '';
+        msg.textContent = 'Bölüm eklendi!';
+        renderEpisodeList(sourceId, res.episodes || []);
+        loadDashboard();
+      } else {
+        msg.textContent = res.error || 'Bölüm eklenemedi';
+      }
+    }
+
+    async function deleteEpisode(sourceId, epId) {
+      const res = await api(
+        '/api/admin/sources/' + encodeURIComponent(sourceId) + '/episodes/' + encodeURIComponent(epId),
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        renderEpisodeList(sourceId, res.episodes || []);
+        loadDashboard();
+      }
     }
 
     async function moveSource(idx, dir) {
